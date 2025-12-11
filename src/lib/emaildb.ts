@@ -29,7 +29,7 @@ export type ScanProgress = {
 class EmailDB {
   private db: IDBDatabase | null = null;
   private readonly dbName = 'EmailScanDB';
-  private readonly version = 2;
+  private readonly version = 3;
 
   async init(): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -60,6 +60,11 @@ class EmailDB {
         // Create review queue table
         if (!db.objectStoreNames.contains('reviewQueue')) {
           db.createObjectStore('reviewQueue', { keyPath: 'id' });
+        }
+
+        // Create protected emails table
+        if (!db.objectStoreNames.contains('protectedEmails')) {
+          db.createObjectStore('protectedEmails', { keyPath: 'id' });
         }
       };
     });
@@ -534,6 +539,52 @@ class EmailDB {
     const emailIdSet = new Set(emailIds);
     const newQueue = currentQueue.filter(id => !emailIdSet.has(id));
     return this.setReviewQueue(newQueue);
+  }
+
+  // Protected emails methods
+  async getProtectedEmails(): Promise<string[]> {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(['protectedEmails'], 'readonly');
+      const store = transaction.objectStore('protectedEmails');
+      const request = store.get('protected_emails');
+
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const result = request.result;
+        resolve(result ? result.emailIds || [] : []);
+      };
+    });
+  }
+
+  async setProtectedEmails(emailIds: string[]): Promise<void> {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(['protectedEmails'], 'readwrite');
+      const store = transaction.objectStore('protectedEmails');
+      const request = store.put({
+        id: 'protected_emails',
+        emailIds: emailIds
+      });
+
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve();
+    });
+  }
+
+  async addToProtectedEmails(emailIds: string[]): Promise<void> {
+    const currentProtected = await this.getProtectedEmails();
+    const newProtected = [...new Set([...currentProtected, ...emailIds])];
+    return this.setProtectedEmails(newProtected);
+  }
+
+  async removeFromProtectedEmails(emailIds: string[]): Promise<void> {
+    const currentProtected = await this.getProtectedEmails();
+    const emailIdSet = new Set(emailIds);
+    const newProtected = currentProtected.filter(id => !emailIdSet.has(id));
+    return this.setProtectedEmails(newProtected);
   }
 }
 

@@ -67,6 +67,19 @@
 		}
 	}
 
+	// Load protected emails from IndexedDB
+	async function loadProtectedEmailsFromDB() {
+		try {
+			const { emailDB } = await import('$lib/emaildb');
+			const emailIds = await emailDB.getProtectedEmails();
+			protectedEmailIds = new Set(emailIds);
+			console.log('Loaded protected emails from IndexedDB:', emailIds.length, 'emails');
+		} catch (error) {
+			console.warn('Failed to load protected emails from IndexedDB:', error);
+			protectedEmailIds = new Set();
+		}
+	}
+
 	// Save review queue to IndexedDB
 	async function saveReviewQueueToDB() {
 		try {
@@ -74,6 +87,16 @@
 			await emailDB.setReviewQueue(Array.from(reviewQueue));
 		} catch (error) {
 			console.warn('Failed to save review queue to IndexedDB:', error);
+		}
+	}
+
+	// Save protected emails to IndexedDB
+	async function saveProtectedEmailsToDB() {
+		try {
+			const { emailDB } = await import('$lib/emaildb');
+			await emailDB.setProtectedEmails(Array.from(protectedEmailIds));
+		} catch (error) {
+			console.warn('Failed to save protected emails to IndexedDB:', error);
 		}
 	}
 	let smartFiltersData: any[] = [];
@@ -93,10 +116,10 @@
 				100
 			: 0;
 
-	// Calculate sidebar display values excluding review queue (only when loaded)
-	$: inboxSizeMB = reviewQueueLoaded
+	// Calculate sidebar display values excluding review queue and protected emails (only when loaded)
+	$: inboxSizeMB = reviewQueueLoaded && reviewQueue && protectedEmailIds && allEmails
 		? allEmails
-				.filter((email) => !reviewQueue.has(email.id))
+				.filter((email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id))
 				.reduce((sum, email) => sum + (email.sizeEstimate || 0), 0) /
 			(1024 * 1024)
 		: 0;
@@ -109,23 +132,32 @@
 			(1024 * 1024)
 		: 0;
 
-	// Calculate filter sizes excluding review queue (only when loaded)
-	$: filterSizesExcludingReview = (() => {
-		if (!reviewQueueLoaded) return {};
+	// Calculate protected size (only when loaded and filter results available)
+	$: protectedSizeMB = reviewQueueLoaded && filterResults.protected
+		? filterResults.protected.emails
+				.filter((email) => !reviewQueue.has(email.id))
+				.reduce((sum, email) => sum + (email.sizeEstimate || 0), 0) /
+			(1024 * 1024)
+		: 0;
 
+	// Calculate filter sizes excluding review queue and protected emails (only when loaded)
+	$: filterSizesExcludingReview = reviewQueueLoaded && reviewQueue && protectedEmailIds && filterResults ? (() => {
 		const result: Record<string, number> = {};
 
 		// Calculate for each filter
 		Object.entries(filterResults).forEach(([filterKey, filterData]) => {
 			if (filterData?.emails) {
-				const filteredEmails = filterData.emails.filter((email) => !reviewQueue.has(email.id));
+				// For protected filter, exclude review queue only. For other filters, exclude both review queue and protected emails
+				const filteredEmails = filterKey === 'protected'
+					? filterData.emails.filter((email) => !reviewQueue.has(email.id))
+					: filterData.emails.filter((email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id));
 				result[filterKey] =
 					filteredEmails.reduce((sum, email) => sum + (email.sizeEstimate || 0), 0) / (1024 * 1024);
 			}
 		});
 
 		return result;
-	})();
+	})() : {};
 
 	// Create reactive sidebar filters data that updates when review queue changes (only when loaded)
 	$: sidebarFiltersData = (() => {
@@ -143,8 +175,7 @@
 				'dormant-senders': 'dormantSenders',
 				'spammy-tlds': 'spammyTLDs',
 				'social-media': 'socialMedia',
-				longtail: 'longtail',
-				protected: 'protected'
+				longtail: 'longtail'
 			};
 
 			const filterKey = filterKeyMap[filter.id];
@@ -240,46 +271,46 @@
 
 		switch (filterId) {
 			case 'inbox':
-				baseFilteredEmails = allEmails.filter((email) => !reviewQueue.has(email.id));
+				baseFilteredEmails = allEmails.filter((email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id));
 				break;
 			case 'low-engagement':
 				baseFilteredEmails = (filterResults.lowEngagement?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'old-news':
 				baseFilteredEmails = (filterResults.oldNews?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'storage-hogs':
 				baseFilteredEmails = (filterResults.storageHogs?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'frequent-senders':
 				baseFilteredEmails = (filterResults.frequentSenders?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'dormant-senders':
 				baseFilteredEmails = (filterResults.dormantSenders?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'spammy-tlds':
 				baseFilteredEmails = (filterResults.spammyTLDs?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'social-media':
 				baseFilteredEmails = (filterResults.socialMedia?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'longtail':
 				baseFilteredEmails = (filterResults.longtail?.emails || []).filter(
-					(email) => !reviewQueue.has(email.id)
+					(email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id)
 				);
 				break;
 			case 'protected':
@@ -291,7 +322,7 @@
 				baseFilteredEmails = allEmails.filter((email) => reviewQueue.has(email.id));
 				break;
 			default:
-				baseFilteredEmails = allEmails.filter((email) => !reviewQueue.has(email.id));
+				baseFilteredEmails = allEmails.filter((email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id));
 		}
 	}
 
@@ -311,7 +342,7 @@
 	];
 
 	// Protected individual email IDs - in a real app, this would be user-configurable
-	const protectedEmailIds = new Set([
+	let protectedEmailIds = new Set([
 		// Example: 'gmail-message-id-123'
 	]);
 
@@ -380,14 +411,6 @@
 			emailCount: 2890,
 			totalSize: 234.6,
 			color: 'bg-indigo-50 border-indigo-200 text-indigo-700'
-		},
-		{
-			id: 'protected',
-			title: '🚧 Protected',
-			description: 'User-defined whitelist of important emails',
-			emailCount: 45,
-			totalSize: 12.3,
-			color: 'bg-emerald-50 border-emerald-200 text-emerald-700'
 		}
 	];
 
@@ -626,6 +649,70 @@
 
 		// Refresh the current view to remove emails from review display
 		switchFilter(currentFilter, currentView);
+	}
+
+	// Add selected emails to protected list
+	async function protectSelectedEmails() {
+		if (selectedEmailsData.count === 0) return;
+
+		const emailIdsToProtect = Array.from(selectedEmails);
+		console.log(`Protecting ${emailIdsToProtect.length} emails`);
+
+		// Add to protected email IDs set
+		emailIdsToProtect.forEach((id) => protectedEmailIds.add(id));
+		protectedEmailIds = protectedEmailIds; // Trigger reactivity
+		await saveProtectedEmailsToDB();
+
+		// Recalculate protected data
+		const protectedData = calculateProtected(allEmails);
+		filterResults = {
+			...filterResults,
+			protected: protectedData
+		};
+
+		// Clear selection after protecting
+		selectedEmails.clear();
+		selectedGroups.clear();
+		selectedEmails = selectedEmails;
+		selectedGroups = selectedGroups;
+
+		// Refresh the current view to remove protected emails from display
+		switchFilter(currentFilter, currentView);
+
+		// Note: In a real app, you'd want to persist this to a database or user settings
+		// For now, this will only persist during the current session
+	}
+
+	// Remove selected emails from protected list (unprotect them)
+	async function unprotectSelectedEmails() {
+		if (selectedEmailsData.count === 0) return;
+
+		const emailIdsToUnprotect = Array.from(selectedEmails);
+		console.log(`Unprotecting ${emailIdsToUnprotect.length} emails`);
+
+		// Remove from protected email IDs set
+		emailIdsToUnprotect.forEach((id) => protectedEmailIds.delete(id));
+		protectedEmailIds = protectedEmailIds; // Trigger reactivity
+		await saveProtectedEmailsToDB();
+
+		// Recalculate protected data
+		const protectedData = calculateProtected(allEmails);
+		filterResults = {
+			...filterResults,
+			protected: protectedData
+		};
+
+		// Clear selection after unprotecting
+		selectedEmails.clear();
+		selectedGroups.clear();
+		selectedEmails = selectedEmails;
+		selectedGroups = selectedGroups;
+
+		// Refresh the current view to remove emails from protected display
+		switchFilter(currentFilter, currentView);
+
+		// Note: In a real app, you'd want to persist this to a database or user settings
+		// For now, this will only persist during the current session
 	}
 
 	// Calculate if all displayed emails are selected
@@ -1253,6 +1340,9 @@
 			// Load review queue from IndexedDB
 			await loadReviewQueueFromDB();
 
+			// Load protected emails from IndexedDB
+			await loadProtectedEmailsFromDB();
+
 			const dbEmails = await emailDB.getAllEmails();
 
 			// Filter emails that have details and required fields (same as display filter)
@@ -1362,14 +1452,6 @@
 						totalSize: longtailData.totalSize
 					};
 				}
-				if (filter.id === 'protected') {
-					return {
-						...filter,
-						title: 'Protected', // Remove 🚧
-						emailCount: protectedData.emailCount,
-						totalSize: protectedData.totalSize
-					};
-				}
 				return filter;
 			});
 
@@ -1385,9 +1467,10 @@
 			emails = filteredDBEmails;
 			allEmails = filteredDBEmails;
 
-			// Initialize with inbox view (all emails)
-			filteredEmails = filteredDBEmails;
-			baseFilteredEmails = filteredDBEmails;
+			// Initialize with inbox view (all emails except review queue and protected)
+			const inboxEmails = filteredDBEmails.filter((email) => !reviewQueue.has(email.id) && !protectedEmailIds.has(email.id));
+			filteredEmails = inboxEmails;
+			baseFilteredEmails = inboxEmails;
 
 			loading = false;
 		} catch (error) {
@@ -1449,6 +1532,20 @@
 					<span>Review</span>
 					<span class="text-xs {currentFilter === 'review' ? 'text-blue-200' : 'text-gray-400'}"
 						>{reviewQueueSizeMB < 1 ? reviewQueueSizeMB.toFixed(2) : Math.round(reviewQueueSizeMB)} MB</span
+					>
+				</button>
+
+				<!-- Protected Section -->
+				<button
+					class="flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm font-medium {currentFilter ===
+					'protected'
+						? 'bg-blue-600 text-white hover:bg-blue-700'
+						: 'text-gray-900 hover:bg-gray-50'}"
+					onclick={() => switchFilter('protected', 'Protected')}
+				>
+					<span>Protected</span>
+					<span class="text-xs {currentFilter === 'protected' ? 'text-blue-200' : 'text-gray-400'}"
+						>{protectedSizeMB < 1 ? protectedSizeMB.toFixed(2) : Math.round(protectedSizeMB)} MB</span
 					>
 				</button>
 
@@ -1674,13 +1771,22 @@
 					{/if}
 				</div>
 
-				<button
-					type="button"
-					class="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-100"
-					onclick={currentFilter === 'review' ? putBackFromReview : addToReviewQueue}
-				>
-					{currentFilter === 'review' ? 'Put Back' : 'Add to Review Queue'}
-				</button>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						class="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-100"
+						onclick={currentFilter === 'protected' ? unprotectSelectedEmails : protectSelectedEmails}
+					>
+						{currentFilter === 'protected' ? 'Move to Inbox' : 'Protect'}
+					</button>
+					<button
+						type="button"
+						class="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-100"
+						onclick={currentFilter === 'review' ? putBackFromReview : addToReviewQueue}
+					>
+						{currentFilter === 'review' ? 'Put Back' : 'Add to Review Queue'}
+					</button>
+				</div>
 			</div>
 		</div>
 	{/if}
