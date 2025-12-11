@@ -7,6 +7,7 @@ type AuthState = {
 	token: string | null;
 	expiry: number; // epoch ms
 	email?: string | null;
+	picture?: string | null;
 };
 
 const initial: AuthState = (() => {
@@ -14,12 +15,13 @@ const initial: AuthState = (() => {
 		const raw = sessionStorage.getItem(KEY);
 		if (raw) return JSON.parse(raw) as AuthState;
 	} catch {}
-	return { token: null, expiry: 0, email: null };
+	return { token: null, expiry: 0, email: null, picture: null };
 })();
 
 export const accessToken = writable<string | null>(initial.token);
 let expiry = initial.expiry;
 export const userEmail = writable<string | null>(initial.email ?? null);
+export const userPicture = writable<string | null>(initial.picture ?? null);
 
 function persist() {
 	try {
@@ -28,7 +30,8 @@ function persist() {
 			JSON.stringify({
 				token: get(accessToken),
 				expiry,
-				email: get(userEmail)
+				email: get(userEmail),
+				picture: get(userPicture)
 			})
 		);
 	} catch {}
@@ -61,7 +64,7 @@ export function signInWithGmailModify(): Promise<{ token: string }> {
 	});
 }
 
-/** Fetch and cache the user's email (optional, nice for header) */
+/** Fetch and cache the user's email and profile picture (optional, nice for header) */
 export async function fetchAndCacheEmail() {
 	const t = get(accessToken);
 	if (!t) return null;
@@ -71,9 +74,11 @@ export async function fetchAndCacheEmail() {
 	if (!r.ok) return null;
 	const data = await r.json();
 	const email = (data.email || '').toLowerCase();
+	const picture = data.picture || null;
 	userEmail.set(email);
+	userPicture.set(picture);
 	persist();
-	return email;
+	return { email, picture };
 }
 
 /** Try to get a new token WITHOUT a popup (works if Google session + prior consent) */
@@ -105,6 +110,7 @@ export function signOut() {
 	accessToken.set(null);
 	expiry = 0;
 	userEmail.set(null);
+	userPicture.set(null);
 	try {
 		sessionStorage.removeItem(KEY);
 	} catch {}
