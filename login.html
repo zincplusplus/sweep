@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbox Reset - Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+    <div class="login-container" x-data="login()" x-init="init()">
+        <div class="login-box">
+            <a href="/" class="back-link">← Back to Home</a>
+            <h1>Inbox Reset</h1>
+            <p>Manage your Gmail inbox efficiently</p>
+
+            <button @click="signIn()"
+                    :disabled="isLoading"
+                    class="btn-primary btn-large">
+                <span x-show="!isLoading">Sign in with Gmail</span>
+                <span x-show="isLoading">Signing in...</span>
+            </button>
+
+            <div x-show="error" class="error-message">
+                <p x-text="error"></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        function login() {
+            return {
+                isLoading: false,
+                error: '',
+
+                init() {
+                    // Redirect to dashboard if already authenticated
+                    if (Auth.isTokenValid()) {
+                        window.location.href = '/dashboard.html';
+                    }
+                },
+
+                async signIn() {
+                    this.isLoading = true;
+                    this.error = '';
+
+                    try {
+                        await Auth.signIn();
+                        // Redirect to dashboard on success
+                        window.location.href = '/dashboard.html';
+                    } catch (error) {
+                        console.error('Sign in failed:', error);
+                        this.error = 'Sign in failed. Please try again.';
+                    }
+
+                    this.isLoading = false;
+                }
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbox Reset - Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body>
+    <div x-data="dashboard()" x-init="init()">
+        <!-- Header -->
+        <header>
+            <nav>
+                <a href="/">← Back to Home</a>
+                <h1>Dashboard</h1>
+                <div x-show="isAuthenticated">
+                    <span x-text="userEmail"></span>
+                    <button @click="signOut()">Sign out</button>
+                </div>
+            </nav>
+        </header>
+
+        <!-- Main content -->
+        <main x-show="isAuthenticated">
+            <div class="container">
+                <h2>Email Management</h2>
+                <p>Manage your Gmail inbox efficiently.</p>
+
+                <!-- Email count -->
+                <div x-show="emailCount >= 0">
+                    <p>Emails in database: <span x-text="emailCount"></span></p>
+                </div>
+
+                <!-- Load emails button -->
+                <button @click="loadEmails()">
+                    Load Gmail Emails
+                </button>
+            </div>
+        </main>
+
+        <!-- Not authenticated state -->
+        <main x-show="!isAuthenticated && !isLoading">
+            <div class="container">
+                <h2>Access Required</h2>
+                <p>You need to sign in to access the dashboard.</p>
+                <a href="/login.html">Sign in with Gmail</a>
+            </div>
+        </main>
+
+        <!-- Loading state -->
+        <div x-show="isLoading">
+            <p>Loading...</p>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/emaildb.js"></script>
+    <script>
+        function dashboard() {
+            return {
+                isAuthenticated: false,
+                isLoading: false,
+                userEmail: '',
+                emailCount: -1,
+
+                init() {
+                    this.isLoading = true;
+
+                    // Check if user is authenticated
+                    this.isAuthenticated = Auth.isTokenValid();
+                    if (this.isAuthenticated) {
+                        this.userEmail = Auth.getUserEmail() || '';
+                        this.loadEmailCount();
+                    }
+
+                    this.isLoading = false;
+                },
+
+                async signOut() {
+                    Auth.signOut();
+                    this.isAuthenticated = false;
+                    this.userEmail = '';
+                    this.emailCount = -1;
+                    // Redirect to home
+                    window.location.href = '/';
+                },
+
+                async loadEmailCount() {
+                    try {
+                        const count = await EmailDB.getEmailCount();
+                        this.emailCount = count;
+                    } catch (error) {
+                        console.error('Failed to load email count:', error);
+                    }
+                },
+
+                async loadEmails() {
+                    this.isLoading = true;
+                    try {
+                        // TODO: Implement email loading from Gmail API
+                        console.log('Loading emails from Gmail...');
+                        alert('Email loading not implemented yet');
+                    } catch (error) {
+                        console.error('Failed to load emails:', error);
+                        alert('Failed to load emails');
+                    }
+                    this.isLoading = false;
+                }
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbox Reset</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+    <div x-data="homepage()" x-init="init()">
+        <!-- Header -->
+        <header>
+            <nav>
+                <h1>Inbox Reset</h1>
+                <div>
+                    <a href="/dashboard.html" x-show="isAuthenticated">Dashboard</a>
+                    <a href="/login.html" x-show="!isAuthenticated">Sign In</a>
+                    <button @click="signOut()" x-show="isAuthenticated">Sign Out</button>
+                </div>
+            </nav>
+        </header>
+
+        <!-- Hero Section -->
+        <main>
+            <section class="hero">
+                <div class="container">
+                    <h2>Take Control of Your Inbox</h2>
+                    <p>Efficiently manage and organize your Gmail inbox with powerful tools and automation.</p>
+
+                    <div class="cta-buttons">
+                        <a href="/dashboard.html" x-show="isAuthenticated" class="btn-primary">
+                            Go to Dashboard
+                        </a>
+                        <a href="/login.html" x-show="!isAuthenticated" class="btn-primary">
+                            Get Started
+                        </a>
+                        <a href="#features" class="btn-secondary">
+                            Learn More
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Features Section -->
+            <section id="features" class="features">
+                <div class="container">
+                    <h3>Features</h3>
+                    <div class="features-grid">
+                        <div class="feature">
+                            <h4>Email Analysis</h4>
+                            <p>Analyze your inbox patterns and identify areas for improvement.</p>
+                        </div>
+                        <div class="feature">
+                            <h4>Smart Organization</h4>
+                            <p>Automatically categorize and organize emails for better management.</p>
+                        </div>
+                        <div class="feature">
+                            <h4>Bulk Actions</h4>
+                            <p>Perform bulk operations on emails to clean up your inbox quickly.</p>
+                        </div>
+                        <div class="feature">
+                            <h4>Privacy First</h4>
+                            <p>All email processing happens locally in your browser. No server storage.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <div class="container">
+                <p>&copy; 2024 Inbox Reset. Built with Alpine.js and vanilla JavaScript.</p>
+            </div>
+        </footer>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        function homepage() {
+            return {
+                isAuthenticated: false,
+
+                init() {
+                    // Check if user is authenticated (but don't require it)
+                    this.isAuthenticated = Auth.isTokenValid();
+                },
+
+                signOut() {
+                    Auth.signOut();
+                    this.isAuthenticated = false;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
