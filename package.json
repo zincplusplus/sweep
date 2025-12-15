@@ -3,7 +3,6 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "python3 -m http.server 5173",
-    "start": "python3 -m http.server 5173"
+    "dev": "browser-sync start --server --port 5173 --files '*.html,js/*.js' --files 'css/*.css'"
   }
 }
